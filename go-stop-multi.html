@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>갈까? 멈출까?</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--ink:#14185a;--royal:#2438d6;--paper:#fffdf4;--sun:#ffc928;--mint:#18b88a;--coral:#ff5f57;--soft:#e6e9fb}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--royal);color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:17px;line-height:1.5;padding:16px}
+.screen{max-width:560px;margin:0 auto}
+.screen[hidden]{display:none}
+h1{color:var(--paper);font-size:2.6rem;line-height:1.1;margin:24px 0 6px;letter-spacing:-.02em}
+.sub{color:#cfd6ff;margin:0 0 20px}
+.card{background:var(--paper);border-radius:20px;padding:20px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:1.1rem}
+label{display:block;font-weight:700;margin-bottom:10px}
+input{display:block;width:100%;margin-top:4px;padding:12px 14px;border:2px solid var(--soft);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
+input:focus{outline:3px solid var(--sun);border-color:var(--ink)}
+button{font:inherit;cursor:pointer;border:0;color:var(--ink)}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.btn{width:100%;padding:14px;border-radius:14px;font-weight:800;background:var(--sun);font-size:1.1rem}
+.link{background:none;color:var(--paper);text-decoration:underline;padding:10px;display:block;margin:0 auto}
+.err{color:var(--coral);margin:8px 0 0;min-height:1.4em;font-weight:700}
+.warn{background:var(--coral);color:#fff;padding:12px 14px;border-radius:12px;margin-bottom:14px;font-weight:700}
+/* teacher */
+.thead{display:flex;justify-content:space-between;align-items:flex-end;color:var(--paper);margin:8px 0 16px}
+.lbl{color:#cfd6ff}
+.code{font-size:4.6rem;font-weight:900;line-height:1;letter-spacing:.08em;color:var(--sun)}
+.cnt{font-size:1.2rem;font-weight:800}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:grid;grid-template-columns:44px 1fr auto;gap:2px 10px;align-items:center;background:var(--paper);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.rank li:nth-child(1){background:var(--sun)}
+.rank .n{font-size:1.4rem;font-weight:900;grid-row:span 2}
+.rank .nm{font-weight:800}
+.rank .sc{font-weight:900;font-size:1.25rem;grid-row:span 2}
+.rank .meta{font-size:.85rem;opacity:.75}
+/* game */
+.top{display:flex;justify-content:space-between;color:var(--paper);font-weight:700;margin-bottom:10px}
+.pot{text-align:center;background:var(--paper);border-radius:20px;padding:18px 12px 14px;margin-bottom:12px}
+.pot small{display:block;font-weight:700;opacity:.7}
+.pot b{display:block;font-size:4rem;line-height:1.05;font-weight:900}
+.ladder{list-style:none;display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:12px 0 0;padding:0}
+.ladder li{font-size:.62rem;text-align:center;padding:6px 0;border-radius:8px;background:var(--soft);font-weight:700}
+.ladder li.on{background:var(--mint);color:#fff}
+.ladder li.next{background:var(--sun);outline:2px solid var(--ink)}
+.chance{text-align:center;color:var(--paper);font-weight:800;margin:6px 0 12px;font-size:1.1rem}
+.acts{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.acts button{padding:20px 8px;border-radius:18px;font-size:1.6rem;font-weight:900}
+#goBtn{background:var(--sun)}
+#stopBtn{background:var(--paper)}
+.msg{min-height:3.2em;margin:12px 0;text-align:center;font-weight:800;font-size:1.15rem;color:var(--paper)}
+.msg.ok{color:#9dffd9}.msg.fail{color:#ffb3ae}.msg.save{color:var(--sun)}
+.msg.pop{animation:pop .35s}
+@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+.shop{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.shop button{background:var(--paper);border-radius:14px;padding:10px 4px;font-weight:700;font-size:.9rem}
+.shop small{display:block;font-weight:600;opacity:.7}
+.over{position:fixed;inset:0;background:rgba(20,24,90,.92);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+.over[hidden]{display:none}
+.over .card{text-align:center;max-width:420px}
+.over .big{font-size:3.4rem;font-weight:900;line-height:1.1}
+@media (prefers-reduced-motion:reduce){.msg.pop{animation:none}}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen">
+  <h1>갈까? 멈출까?</h1>
+  <p class="sub">50라운드 동안 도전해서 점수를 모아 보세요.</p>
+  <div id="warn" class="warn" hidden>Firebase 설정이 비어 있어요. 파일 위쪽 FIREBASE_CONFIG를 채워 주세요.</div>
+  <div class="card">
+    <h2>학생 입장</h2>
+    <label>방번호<input id="jcode" inputmode="numeric" maxlength="4" placeholder="선생님이 알려준 4자리"></label>
+    <label>이름<input id="jname" maxlength="8" placeholder="이름"></label>
+    <button class="btn" id="joinBtn">입장하기</button>
+    <p id="jerr" class="err"></p>
+  </div>
+  <button class="link" id="tBtn">선생님이에요 (방 만들기)</button>
+</section>
+
+<section id="teacher" class="screen" hidden>
+  <div class="thead">
+    <div><span class="lbl">방번호</span><div id="tcode" class="code"></div></div>
+    <div id="tcount" class="cnt"></div>
+  </div>
+  <ol id="rank" class="rank"></ol>
+</section>
+
+<section id="game" class="screen" hidden>
+  <div class="top"><span id="who"></span><span id="rd"></span><span id="tr"></span></div>
+  <div class="pot">
+    <small>이번 라운드 점수</small><b id="pot">0</b>
+    <ol class="ladder" id="ladder"></ol>
+  </div>
+  <div class="chance" id="chance"></div>
+  <div class="acts">
+    <button id="goBtn">갈까! 🔥</button>
+    <button id="stopBtn">멈출래</button>
+  </div>
+  <div class="msg" id="msg" aria-live="polite">가면 점수가 오르지만, 실패하면 이번 라운드 점수가 사라져요.</div>
+  <div class="card" style="padding:12px 14px;margin-bottom:10px;display:flex;justify-content:space-between;font-weight:800">
+    <span>내 점수 <span id="tot">0</span></span>
+    <span>보호권 <span id="nprot">0</span> · 상승권 <span id="nboost">0</span></span>
+  </div>
+  <div class="shop">
+    <button id="buyProt">보호권 사기<small>30점</small></button>
+    <button id="buyBoost">상승권 사기<small>20점</small></button>
+    <button id="useBoost">상승권 쓰기<small>다음 도전 +15%</small></button>
+  </div>
+</section>
+
+<div class="over" id="over" hidden>
+  <div class="card">
+    <h2>50라운드 끝!</h2>
+    <div class="big" id="ftot"></div>
+    <p id="ftier"></p>
+    <p>선생님 화면에서 순위를 확인하세요.</p>
+  </div>
+</div>
+
+<script>
+/* ▼ 여기에 Firebase 웹 앱 설정값을 붙여 넣으세요 ▼ */
+const FIREBASE_CONFIG = {
+  apiKey: "여기에",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  appId: ""
+};
+/* ▲ ------------------------------------------ ▲ */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const show = id => document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id);
+
+let db = null;
+try {
+  if (FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith('여기') && FIREBASE_CONFIG.databaseURL) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.database();
+  }
+} catch (e) { console.error(e); }
+if (!db) $('warn').hidden = false;
+
+/* ---------- 선생님 ---------- */
+$('tBtn').onclick = async () => {
+  if (!db) return;
+  let code = '';
+  for (let i = 0; i < 5; i++) {
+    code = String(1000 + Math.floor(Math.random() * 9000));
+    const s = await db.ref('rooms/' + code + '/created').once('value');
+    if (!s.exists()) break;
+  }
+  await db.ref('rooms/' + code).set({ created: Date.now() });
+  $('tcode').textContent = code;
+  show('teacher');
+  db.ref('rooms/' + code + '/players').on('value', s => renderRank(s.val() || {}));
+};
+
+function renderRank(players) {
+  const arr = Object.values(players).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  $('tcount').textContent = arr.length + '명 참여 중';
+  $('rank').innerHTML = arr.map((p, i) =>
+    `<li><span class="n">${i + 1}</span><span class="nm">${esc(p.name)}</span><span class="sc">${p.score}</span>` +
+    `<span class="meta">${esc(p.tier)} · ${p.done ? '완료' : p.round + '/50 라운드'}</span></li>`
+  ).join('');
+}
+
+/* ---------- 게임 규칙 ---------- */
+const P = [.95, .92, .88, .84, .80, .75, .70, .65, .60, .55];      // 단계별 성공 확률
+const POT = [10, 30, 70, 140, 250, 410, 630, 930, 1330, 1850];      // 단계별 누적 점수
+const TIERS = [[0,'새싹'],[100,'브론즈'],[300,'실버'],[700,'골드'],[1500,'플래티넘'],[3000,'다이아']];
+const COST = { prot: 30, boost: 20 };
+const TOTAL = 50;
+
+let S = { round: 1, total: 0, step: 0, pot: 0, prot: 0, boost: 0, boosting: false };
+let me = '', myRef = null;
+
+const tier = t => TIERS.reduce((n, [a, b]) => t >= a ? b : n, TIERS[0][1]);
+const chance = () => Math.min(.98, P[S.step] + (S.boosting ? .15 : 0));
+const finished = () => S.round > TOTAL;
+
+/* ---------- 학생 입장 ---------- */
+const jerr = t => $('jerr').textContent = t;
+$('joinBtn').onclick = async () => {
+  const code = $('jcode').value.trim(), name = $('jname').value.trim();
+  if (!db) return jerr('Firebase 설정이 필요해요.');
+  if (!/^\d{4}$/.test(code)) return jerr('방번호는 숫자 4자리예요.');
+  if (!name) return jerr('이름을 입력해 주세요.');
+  try {
+    const s = await db.ref('rooms/' + code + '/created').once('value');
+    if (!s.exists()) return jerr('없는 방번호예요. 선생님이 알려준 번호를 다시 확인해 주세요.');
+    let pid = sessionStorage.getItem('pid_' + code);
+    if (!pid) { pid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); sessionStorage.setItem('pid_' + code, pid); }
+    myRef = db.ref('rooms/' + code + '/players/' + pid);
+    const old = await myRef.once('value');
+    if (old.exists() && old.val().s) S = Object.assign(S, old.val().s);
+    me = name;
+    show('game'); render(); sync();
+  } catch (e) { jerr('접속에 실패했어요. 잠시 후 다시 시도해 주세요.'); console.error(e); }
+};
+
+function sync() {
+  if (!myRef) return;
+  myRef.set({ name: me, score: S.total, round: Math.min(S.round, TOTAL), tier: tier(S.total), done: finished(), s: S })
+    .catch(e => console.error(e));
+}
+
+/* ---------- 게임 진행 ---------- */
+function msg(type, text) {
+  const m = $('msg');
+  m.className = 'msg ' + type;
+  m.textContent = text;
+  void m.offsetWidth;
+  m.classList.add('pop');
+}
+function endRound() { S.round++; S.step = 0; S.pot = 0; }
+function bank(text) { S.total += S.pot; msg('ok', text); endRound(); }
+
+$('goBtn').onclick = () => {
+  if (finished()) return;
+  const win = Math.random() < chance();
+  S.boosting = false;
+  if (win) {
+    S.step++; S.pot = POT[S.step - 1];
+    if (S.step >= P.length) bank('10단계 성공! ' + S.pot + '점을 얻었어요!');
+    else msg('ok', '성공! 지금 ' + S.pot + '점');
+  } else if (S.prot > 0 && S.pot > 0) {
+    S.prot--; S.total += S.pot;
+    msg('save', '실패! 보호권으로 ' + S.pot + '점을 지켰어요');
+    endRound();
+  } else {
+    msg('fail', S.pot > 0 ? '실패… ' + S.pot + '점이 사라졌어요' : '아쉬워요. 다음 라운드로 가요');
+    endRound();
+  }
+  render(); sync();
+};
+
+$('stopBtn').onclick = () => {
+  if (finished() || S.pot === 0) return;
+  bank(S.pot + '점을 내 점수에 넣었어요!');
+  render(); sync();
+};
+
+function buy(kind) {
+  if (S.total < COST[kind]) return;
+  S.total -= COST[kind]; S[kind]++;
+  msg('save', kind === 'prot' ? '점수보호권을 샀어요' : '확률상승권을 샀어요');
+  render(); sync();
+}
+$('buyProt').onclick = () => buy('prot');
+$('buyBoost').onclick = () => buy('boost');
+$('useBoost').onclick = () => {
+  if (S.boost > 0 && !S.boosting) { S.boost--; S.boosting = true; msg('save', '다음 도전 성공 확률 +15%!'); render(); sync(); }
+};
+
+function render() {
+  $('who').textContent = me;
+  $('rd').textContent = Math.min(S.round, TOTAL) + ' / ' + TOTAL + ' 라운드';
+  $('tr').textContent = tier(S.total);
+  $('pot').textContent = S.pot;
+  $('tot').textContent = S.total;
+  $('nprot').textContent = S.prot;
+  $('nboost').textContent = S.boost;
+  $('chance').textContent = finished() ? '' : '다음 성공 확률 ' + Math.round(chance() * 100) + '%' + (S.boosting ? ' (상승권 적용)' : '');
+  $('ladder').innerHTML = POT.map((v, i) =>
+    `<li class="${i < S.step ? 'on' : i === S.step ? 'next' : ''}">${v}</li>`).join('');
+  const f = finished();
+  $('goBtn').disabled = f;
+  $('stopBtn').disabled = f || S.pot === 0;
+  $('buyProt').disabled = S.total < COST.prot;
+  $('buyBoost').disabled = S.total < COST.boost;
+  $('useBoost').disabled = S.boost === 0 || S.boosting;
+  $('over').hidden = !f;
+  if (f) { $('ftot').textContent = S.total + '점'; $('ftier').textContent = '최종 티어: ' + tier(S.total); }
+}
+</script>
+</body>
+</html>
